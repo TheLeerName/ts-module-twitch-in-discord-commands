@@ -5,7 +5,7 @@ Adds discord slash commands which uses Twitch API (for now only sending info of 
 - Adds slash commands:
 
 |Name|Type|Description|
-|---|---|
+|---|---|---|
 |`/twitch-channel-info`|Global|Sends info about specified twitch channel|
 
 ## How to install this module?
