@@ -27,7 +27,7 @@ export async function getChoices_twitchChannel(focused: string) {
 		while (choices.array.length > 0) choices.array.pop();
 
 		if (focused.length > 0) {
-			const result = await TwitchModule.authorization.request.withRefreshing(Twitch.Helix.SearchChannels.axiosRequest, {
+			const result = await TwitchModule.authorization.request(Twitch.Helix.SearchChannels.axiosRequest, {
 				query: focused, first: 5,
 			});
 			if (!result.ok) {
