@@ -1,6 +1,6 @@
 import Core from "../../../index.js";
 import Module from "../index.js";
-import { getChoices_twitchChannel } from "./index.js";
+import { choicesTwitchChannel } from "./index.js";
 
 import { EmbedBuilder } from "discord.js";
 import { Helix } from "twitch.ts";
@@ -13,9 +13,7 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 .setDescription(`Sends info about specified twitch channel`)
 .setDescriptionLocalization("ru", `Отправляет информацию об указанном Twitch-канале`)
 .setAutocomplete(async(interaction) => {
-	const focused = interaction.options.getFocused();
-	const choices = await getChoices_twitchChannel(focused);
-	await interaction.respond(choices);
+	await interaction.respond(await choicesTwitchChannel.respond(interaction));
 }).setChatInput(async(interaction) => {
 	const start = Date.now();
 	await interaction.deferReply();
@@ -23,11 +21,13 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 	const query = interaction.options.getString("query", true);
 
 	const args: any = {
-		user: `${interaction.user.username} (${interaction.user.id})`,
-		query
+		user: Module.discord.getUserNameAndID(interaction.user),
+		query,
 	};
 	if (interaction.inCachedGuild()) {
-		args.guild = `${interaction.guild.name} (${interaction.guild.id})`;
+		args.guild = Module.discord.getGuildNameAndID(interaction.guild);
+		delete args.user;
+		args.member = Module.discord.getGuildMemberNameAndID(interaction.member);
 	}
 
 	try {
@@ -85,7 +85,7 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 			const startedAtTimestamp = Math.floor(new Date(stream.started_at).getTime() / 1000)
 			msg.embeds[0].addFields({
 				name: "🔴 Текущий стрим",
-				value: `Название: ${stream.title}\nИгра/категория: ${Module.twitch.translateToRU_gameName(stream.game_name)}\nЗрителей: ${stream.viewer_count}\nНачат <t:${startedAtTimestamp}:R> (<t:${startedAtTimestamp}:F>)${stream.tags.length > 0 ? `\nТеги: ${stream.tags.join(", ")}` : ""}`
+				value: `Название: ${stream.title}${stream.game_name.length > 0 ? `\nИгра/категория: ${Module.twitch.translateToRU_gameName(stream.game_name)}` : ""}\nЗрителей: ${stream.viewer_count}\nНачат <t:${startedAtTimestamp}:R> (<t:${startedAtTimestamp}:F>)${stream.tags.length > 0 ? `\nТеги: ${stream.tags.join(", ")}` : ""}`
 			});
 			msg.embeds[0].setImage(stream.thumbnail_url);
 			args.twitchStreamTitle = stream.title;
@@ -123,7 +123,7 @@ c.addStringOption(option => option
 	.setName("query")
 	.setDescription("Twitch channel ID")
 	.setDescriptionLocalization("ru", "ID Twitch-канала")
-	.setRequired(true)
 	.setMinLength(4)
+	.setRequired(true)
 	.setAutocomplete(true)
 );return c});
