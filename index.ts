@@ -4,7 +4,7 @@ import type { Module as TwitchModule } from "../twitch/index.js";
 import SlashCommandChannelInfo from "./slash-commands/twitch-channel-info.js";
 
 export class TwitchInDiscordCommandsModule implements Core.IModule {
-	readonly initializeBefore = ["twitch"];
+	readonly initializeBefore = ["discord", "twitch"];
 	readonly name = "twitch-in-discord-commands" as const;
 	readonly log!: Core.ModuleLogFunctions;
 	readonly core!: Core.Core;
