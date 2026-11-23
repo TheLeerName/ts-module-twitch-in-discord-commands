@@ -1,35 +1,38 @@
 import Module from "../index.js";
-import TwitchModule from "../../twitch/index.js";
 
 import { type ApplicationCommandOptionChoiceData, Collection, type AutocompleteInteraction } from "discord.js";
-import * as Twitch from "twitch.ts";
+import { Helix } from "twitch.ts";
 
 export type Choices = {
 	array: ApplicationCommandOptionChoiceData<string>[];
-	lastModifiedTimestamp: number;
+	lastModifiedTimestamp?: number;
 };
 
 export class ChoicesTwitchChannel extends Collection<string, Choices> {
 	readonly maxSize = 500;
+	readonly optionName = "query" as const;
 
-	async respond(interaction: AutocompleteInteraction) {
+	async respond(interaction: AutocompleteInteraction): Promise<Choices["array"]> {
+		if (!Module.isTwitchModuleAvailable())
+			return [];
+
 		const focused = interaction.options.getFocused(true);
+		if (focused.name !== this.optionName)
+			return [];
+
 		const dateNow = Date.now();
 		let choices = this.get(focused.value);
 		if (!choices) {
-			choices = {
-				array: [],
-				lastModifiedTimestamp: 67
-			};
+			choices = {array: []};
 			this.set(focused.value, choices);
 			if (this.size > this.maxSize)
 				this.delete(this.firstKey()!);
 		}
-		if (dateNow > choices.lastModifiedTimestamp + 60000) { // one minute
+		if (choices.lastModifiedTimestamp == null || dateNow > choices.lastModifiedTimestamp + 60000) { // one minute
 			while (choices.array.length > 0) choices.array.pop();
 
 			if (focused.value.length > 0) {
-				const result = await TwitchModule.authorization.request(Twitch.Helix.SearchChannels.axiosRequest, {
+				const result = await Module.twitch.authorization.request(Helix.SearchChannels.axiosRequest, {
 					query: focused.value, first: 5,
 				});
 				if (!result.ok) {

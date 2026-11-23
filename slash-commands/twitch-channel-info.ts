@@ -1,4 +1,3 @@
-import Core from "../../../index.js";
 import Module from "../index.js";
 import { choicesTwitchChannel } from "./index.js";
 
@@ -6,10 +5,9 @@ import { EmbedBuilder } from "discord.js";
 import { Helix } from "twitch.ts";
 
 export default () => Module.discord.slashCommands.make("twitch-channel-info", c => {c
-.setGlobal()
 .setVersion(2)
+.setType("global")
 .setCooldown(5000)
-.setName("twitch-channel-info")
 .setDescription(`Sends info about specified twitch channel`)
 .setDescriptionLocalization("ru", `Отправляет информацию об указанном Twitch-канале`)
 .setAutocomplete(async(interaction) => {
@@ -95,7 +93,7 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 			args.twitchStreamThumbnailURL = stream.thumbnail_url;
 			args.twitchStreamViewerCount = stream.viewer_count;
 		}
-		msg.embeds[0].setFooter({text: `Время обработки: ${Core.humanizeDuration(Date.now() - start)}`});
+		msg.embeds[0].setFooter({text: `Время обработки: ${Module.core.humanizeDuration(Date.now() - start)}`});
 		await interaction.editReply(msg);
 
 		args.twitchChannelID = user.id;
@@ -113,14 +111,14 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 			.setTitle(`:x: Ошибка!`)
 			.setDescription(`\`\`\`\n${error instanceof Error ? error.message : error}\n\`\`\``)
 			.setColor("#dd2e44")
-			.setFooter({text: `Время обработки: ${Core.humanizeDuration(Date.now() - start)}`})
+			.setFooter({text: `Время обработки: ${Module.core.humanizeDuration(Date.now() - start)}`})
 		]});
 
 		Module.log.error(`Command ${c.name} failed`, {error, args});
 	}
 });
 c.addStringOption(option => option
-	.setName("query")
+	.setName(choicesTwitchChannel.optionName)
 	.setDescription("Twitch channel ID")
 	.setDescriptionLocalization("ru", "ID Twitch-канала")
 	.setMinLength(4)
