@@ -5,7 +5,7 @@ import { getChoices_twitchChannel } from "./index.js";
 import { EmbedBuilder } from "discord.js";
 import { Helix } from "twitch.ts";
 
-export default () => Module.discord.slashCommands.make("rooms-change-guild-settings", c => {c
+export default () => Module.discord.slashCommands.make("twitch-channel-info", c => {c
 .setGlobal()
 .setVersion(2)
 .setCooldown(5000)
