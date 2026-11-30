@@ -1,8 +1,6 @@
-import Module from "../index.js";
+import Module, { TWITCH_MODULE_NAME } from "../index.js";
 import { choicesTwitchChannel } from "./index.js";
-
 import { EmbedBuilder } from "discord.js";
-import { Helix } from "twitch.ts";
 
 export default () => Module.discord.slashCommands.make("twitch-channel-info", c => {c
 .setVersion(2)
@@ -29,22 +27,16 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 	}
 
 	try {
-		if (!Module.isTwitchModuleAvailable())
-			throw new Error(`Модуль ${Module.twitch.name} недоступен`);
+		if (Module.twitch == null)
+			throw new Error(`Модуль ${TWITCH_MODULE_NAME} недоступен`);
 
-		const resultGetUsers = await Module.twitch.authorization.request(Helix.GetUsers.axiosRequest, {
-			id: query,
-		});
-		if (!resultGetUsers.ok)
-			throw new Error(`Ошибка ${resultGetUsers.status} - ${resultGetUsers.message}`);
-		if (resultGetUsers.data.length < 1)
+		const user = await Module.twitch.users.fetch(query);
+		if (!user.isCached())
 			throw new Error("Указанный Twitch-канал не существует или был забанен");
-		const user = resultGetUsers.data[0];
-
-		const createdAtTimestamp = Math.floor(new Date(user.created_at).getTime() / 1000);
+		const createdAtTimestamp = Math.floor(new Date(user.createdAt).getTime() / 1000);
 		const msg = {embeds: [new EmbedBuilder()
-			.setTitle(`:notepad_spiral: Информация twitch-канала ${user.display_name}`)
-			.setThumbnail(user.profile_image_url)
+			.setTitle(`:notepad_spiral: Информация twitch-канала ${user.name}`)
+			.setThumbnail(user.profileImage)
 			.setFields(
 				{
 					name: "ID",
@@ -57,53 +49,45 @@ export default () => Module.discord.slashCommands.make("twitch-channel-info", c 
 				{
 					name: "Канал создан",
 					value: `<t:${createdAtTimestamp}:R> (<t:${createdAtTimestamp}:F>)`
-				},
-				{
-					name: "Тип канала",
-					value: `\`${user.broadcaster_type === "partner" ? "Партнёр" : (user.broadcaster_type === "affiliate" ? "Компаньон" : "Обычный")}\``
-				},
-				{
-					name: "Тип пользователя",
-					value: `\`${user.type === "admin" ? "Администратор" : (user.type === "global_mod" ? "Модератор" : (user.type === "staff" ? "Staff" : "Обычный"))}\``
 				}
 			)
 			.setColor("#77b255")
 		]};
+		if (user.broadcasterType != null)
+			msg.embeds[0].addFields({name: "Тип канала", value: `\`${user.broadcasterType === "partner" ? "Партнёр" : "Компаньон"}\``});
+		if (user.type != null)
+			msg.embeds[0].addFields({name: "Тип пользователя", value: `\`${{admin: "Администратор", global_mod: "Модератор", staff: "Поддержка"}[user.type]}\``});
+		if (user.description != null)
+			msg.embeds[0].setDescription(user.description);
+		if (user.offlineImage != null)
+			msg.embeds[0].setImage(user.offlineImage);
 
-		if (user.description.length > 0) msg.embeds[0].setDescription(user.description);
-		if (user.offline_image_url.length > 0) msg.embeds[0].setImage(user.offline_image_url);
-
-		const resultGetStreams = await Module.twitch.authorization.request(Helix.GetStreams.axiosRequest, {
-			user_id: user.id, type: "live", first: 1,
-		});
-		if (!resultGetStreams.ok)
-			throw new Error(`Ошибка ${resultGetStreams.status} - ${resultGetStreams.message}`);
-		if (resultGetStreams.data.length > 0) {
-			const stream = resultGetStreams.data[0];
-			const startedAtTimestamp = Math.floor(new Date(stream.started_at).getTime() / 1000)
+		const stream = await Module.twitch.streams.fetch(user.id);
+		if (stream.isCached() && stream.live) {
+			const startedAtTimestamp = Math.floor(new Date(stream.startedAt).getTime() / 1000)
 			msg.embeds[0].addFields({
 				name: "🔴 Текущий стрим",
-				value: `Название: ${stream.title}${stream.game_name.length > 0 ? `\nИгра/категория: ${Module.twitch.translateToRU_gameName(stream.game_name)}` : ""}\nЗрителей: ${stream.viewer_count}\nНачат <t:${startedAtTimestamp}:R> (<t:${startedAtTimestamp}:F>)${stream.tags.length > 0 ? `\nТеги: ${stream.tags.join(", ")}` : ""}`
+				value: `Название: ${stream.title}${stream.gameName != null ? `\nИгра/категория: ${Module.twitch.translateToRU_gameName(stream.gameName)}` : ""}\nЗрителей: ${stream.viewerCount}\nНачат <t:${startedAtTimestamp}:R> (<t:${startedAtTimestamp}:F>)${stream.tags.length > 0 ? `\nТеги: ${stream.tags.join(", ")}` : ""}`
 			});
-			msg.embeds[0].setImage(stream.thumbnail_url);
+			msg.embeds[0].setImage(stream.thumbnailURL);
 			args.twitchStreamTitle = stream.title;
-			args.twitchStreamCategory = `${stream.game_name} (${stream.game_id})`;
-			args.twitchStreamStartedAt = stream.started_at;
+			if (stream.gameName != null)
+				args.twitchStreamGame = `${stream.gameName} (${stream.gameID})`;
+			args.twitchStreamStartedAt = stream.startedAt;
 			args.twitchStreamTags = stream.tags;
-			args.twitchStreamThumbnailURL = stream.thumbnail_url;
-			args.twitchStreamViewerCount = stream.viewer_count;
+			args.twitchStreamThumbnailURL = stream.thumbnailURL;
+			args.twitchStreamViewerCount = stream.viewerCount;
 		}
 		msg.embeds[0].setFooter({text: `Время обработки: ${Module.core.humanizeDuration(Date.now() - start)}`});
 		await interaction.editReply(msg);
 
-		args.twitchChannelID = user.id;
-		args.twitchChannelName = user.display_name;
+		args.twitchChannel = `${user.name} (${user.id})`;
 		args.twitchChannelDescription = user.description;
-		args.twitchChannelCreatedAt = user.created_at;
-		args.twitchChannelChannelType = user.broadcaster_type;
-		args.twitchChannelUserType = user.type;
-		args.twitchChannelThumbnailURL = user.profile_image_url;
-		args.twitchChannelOfflineImageURL = user.offline_image_url;
+		args.twitchChannelCreatedAt = user.createdAt;
+		args.twitchChannelBroadcasterType = user.broadcasterType;
+		args.twitchChannelType = user.type;
+		args.twitchChannelProfileImage = user.profileImage;
+		args.twitchChannelOfflineImage = user.offlineImage;
 		Module.log.info(`Command ${c.name} success`, {args});
 	}
 	catch(error) {

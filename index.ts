@@ -1,43 +1,45 @@
 import * as Core from "../../index.js";
-import type { Module as DiscordModule } from "../discord/index.js";
-import type { Module as TwitchModule } from "../twitch/index.js";
+import { type Module as DiscordModule } from "../discord/index.js";
+import { type Module as TwitchModule } from "../twitch/index.js";
 import SlashCommandChannelInfo from "./slash-commands/twitch-channel-info.js";
 
-export class TwitchInDiscordCommandsModule implements Core.IModule {
-	readonly initializeBefore = ["discord", "twitch"];
+export const DISCORD_MODULE_NAME = "discord" as const;
+export const TWITCH_MODULE_NAME = "twitch" as const;
+
+export class Module implements Core.IModule {
 	readonly name = "twitch-in-discord-commands" as const;
 	readonly log!: Core.ModuleLogFunctions;
 	readonly core!: Core.Core;
-	readonly discord!: DiscordModule;
-	readonly twitch: PartialTwitchModule | TwitchModule = {
-		name: "twitch",
-	};
+	readonly discord: DiscordModule;
+	readonly twitch?: TwitchModule;
 
-	isTwitchModuleAvailable(): this is (TwitchInDiscordCommandsModule & { twitch: TwitchModule }) {
-		return (this.twitch as TwitchModule).on != null;
-	}
-
-	async initialize() {
+	constructor() {
 		//throw new Error("nope.");
 
-		const discord = Core.default.modules.getInstance<DiscordModule>("discord");
-		if (discord == null) return;
+		Core.default.modules.setReadonlyFields(this, {core: Core.default});
+		this.core.modules.instances.delete(this);
+		this.core.modules.onInitialize<DiscordModule>(this, DISCORD_MODULE_NAME, "before", module => this.beforeDiscordInitialize(module));
+		this.core.modules.onInitialize<TwitchModule>(this, TWITCH_MODULE_NAME, "after", module => this.afterTwitchInitialize(module));
+	}
 
-		Core.default.modules.setReadonlyFields(this, {
-			core: Core.default,
-			log: Core.default.log.makeFunctions(this.name),
+	protected beforeDiscordInitialize(discord: DiscordModule) {
+		this.core.modules.setReadonlyFields(this, {
+			log: this.core.log.makeFunctions(this.name),
 			discord,
 		});
 
 		this.discord
 			.once("afterClientCreation", () => this.afterDiscordClientCreation());
 
-		const twitch = Core.default.modules.getInstance<TwitchModule>(this.twitch.name);
-		if (twitch == null) return;
+		this.core.modules.instances.add(this);
+	}
 
-		this.core.modules.setReadonlyFields(this, {
-			twitch,
-		});
+	protected afterTwitchInitialize(twitch: TwitchModule | string) {
+		if (typeof twitch === "string") {
+			this.log.warn(`Slash command ${SlashCommandChannelInfo().name} will return error`, {causedBy: `Module "${TWITCH_MODULE_NAME}" returned error on initializing`});
+		}
+		else
+			this.core.modules.setReadonlyFields(this, {twitch});
 	}
 
 	protected afterDiscordClientCreation() {
@@ -45,6 +47,4 @@ export class TwitchInDiscordCommandsModule implements Core.IModule {
 	}
 }
 
-export type PartialTwitchModule = Pick<TwitchModule, "name">;
-
-export default new TwitchInDiscordCommandsModule();
+export default new Module();

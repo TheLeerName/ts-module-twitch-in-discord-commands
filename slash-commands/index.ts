@@ -1,7 +1,5 @@
 import Module from "../index.js";
-
 import { type ApplicationCommandOptionChoiceData, Collection, type AutocompleteInteraction } from "discord.js";
-import { Helix } from "twitch.ts";
 
 export type Choices = {
 	array: ApplicationCommandOptionChoiceData<string>[];
@@ -13,7 +11,7 @@ export class ChoicesTwitchChannel extends Collection<string, Choices> {
 	readonly optionName = "query" as const;
 
 	async respond(interaction: AutocompleteInteraction): Promise<Choices["array"]> {
-		if (!Module.isTwitchModuleAvailable())
+		if (Module.twitch == null)
 			return [];
 
 		const focused = interaction.options.getFocused(true);
@@ -32,19 +30,8 @@ export class ChoicesTwitchChannel extends Collection<string, Choices> {
 			while (choices.array.length > 0) choices.array.pop();
 
 			if (focused.value.length > 0) {
-				const result = await Module.twitch.authorization.request(Helix.SearchChannels.axiosRequest, {
-					query: focused.value, first: 5,
-				});
-				if (!result.ok) {
-					Module.log.error("Getting twitch channel results failed", {args: {
-						name: "SearchChannels",
-						status: result.status,
-						message: result.message
-					}});
-					this.delete(focused.value);
-					return choices.array;
-				}
-				for (const entry of result.data) choices.array.push({name: entry.display_name, value: entry.id});
+				const users = await Module.twitch.users.search({query: focused.value, first: 5});
+				for (const user of users.values()) choices.array.push({name: user.name, value: user.id});
 			}
 
 			choices.lastModifiedTimestamp = dateNow;
