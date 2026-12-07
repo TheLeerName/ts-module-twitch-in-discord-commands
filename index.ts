@@ -8,6 +8,7 @@ export const TWITCH_MODULE_NAME = "twitch" as const;
 
 export class Module implements Core.IModule {
 	readonly name = "twitch-in-discord-commands" as const;
+	readonly doNotAutoAdd = true;
 	readonly log!: Core.ModuleLogFunctions;
 	readonly core!: Core.Core;
 	readonly discord: DiscordModule;
@@ -17,7 +18,6 @@ export class Module implements Core.IModule {
 		//throw new Error("nope.");
 
 		Core.default.modules.setReadonlyFields(this, {core: Core.default});
-		this.core.modules.instances.delete(this);
 		this.core.modules.onInitialize<DiscordModule>(this, DISCORD_MODULE_NAME, "before", module => this.beforeDiscordInitialize(module));
 		this.core.modules.onInitialize<TwitchModule>(this, TWITCH_MODULE_NAME, "after", module => this.afterTwitchInitialize(module));
 	}
