@@ -2,7 +2,9 @@ import Module, { TWITCH_MODULE_NAME } from "../index.js";
 import { choicesTwitchChannel } from "./index.js";
 import { EmbedBuilder } from "discord.js";
 
-export default () => Module.discord.slashCommands.make("twitch-channel-info", c => {c
+export const SLASH_COMMAND_TWITCH_CHANNEL_INFO_NAME = "twitch-channel-info";
+
+export default () => Module.discord.slashCommands.make(SLASH_COMMAND_TWITCH_CHANNEL_INFO_NAME, c => {c
 .setVersion(2)
 .setType("global")
 .setCooldown(5000)

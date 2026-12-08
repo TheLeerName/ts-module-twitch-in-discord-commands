@@ -1,7 +1,7 @@
 import * as Core from "../../index.js";
 import { type Module as DiscordModule } from "../discord/index.js";
 import { type Module as TwitchModule } from "../twitch/index.js";
-import SlashCommandChannelInfo from "./slash-commands/twitch-channel-info.js";
+import SlashCommandChannelInfo, { SLASH_COMMAND_TWITCH_CHANNEL_INFO_NAME } from "./slash-commands/twitch-channel-info.js";
 
 export const DISCORD_MODULE_NAME = "discord" as const;
 export const TWITCH_MODULE_NAME = "twitch" as const;
@@ -20,11 +20,16 @@ export class Module implements Core.IModule {
 		this.core.modules.onInitialize<TwitchModule>(this, TWITCH_MODULE_NAME, "after", module => this.afterTwitchInitialize(module));
 	}
 
+	protected loggerInitialized = false;
+	protected initLogger() {
+		if (this.loggerInitialized) return;
+		Core.default.modules.setReadonlyFields(this, {log: this.core.log.makeFunctions(this.name)});
+		this.loggerInitialized = true;
+	}
+
 	protected beforeDiscordInitialize(discord: DiscordModule) {
-		this.core.modules.setReadonlyFields(this, {
-			log: this.core.log.makeFunctions(this.name),
-			discord,
-		});
+		this.initLogger();
+		this.core.modules.setReadonlyFields(this, {discord});
 
 		this.discord
 			.once("afterClientCreation", () => this.afterDiscordClientCreation());
@@ -34,7 +39,8 @@ export class Module implements Core.IModule {
 
 	protected afterTwitchInitialize(twitch: TwitchModule | string) {
 		if (typeof twitch === "string") {
-			this.log.warn(`Slash command ${SlashCommandChannelInfo().name} will return error`, {causedBy: `Module "${TWITCH_MODULE_NAME}" returned error on initializing`});
+			this.initLogger();
+			this.log.warn(`Slash command ${SLASH_COMMAND_TWITCH_CHANNEL_INFO_NAME} will return error`, {causedBy: `Module "${TWITCH_MODULE_NAME}" returned error on initializing`});
 		}
 		else
 			this.core.modules.setReadonlyFields(this, {twitch});
