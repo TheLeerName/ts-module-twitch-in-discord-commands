@@ -32,7 +32,7 @@ export default () => Module.discord.slashCommands.make(SLASH_COMMAND_TWITCH_CHAN
 		if (Module.twitch == null)
 			throw new Error(`Модуль ${TWITCH_MODULE_NAME} недоступен`);
 
-		const user = await Module.twitch.users.fetch(query);
+		const user = await Module.twitch.users.fetch(query, true);
 		if (!user.isCached())
 			throw new Error("Указанный Twitch-канал не существует или был забанен");
 		const createdAtTimestamp = Math.floor(new Date(user.createdAt).getTime() / 1000);
@@ -64,7 +64,7 @@ export default () => Module.discord.slashCommands.make(SLASH_COMMAND_TWITCH_CHAN
 		if (user.offlineImage != null)
 			msg.embeds[0].setImage(user.offlineImage);
 
-		const stream = await Module.twitch.streams.fetch(user.id);
+		const stream = await Module.twitch.streams.fetch({userID: user.id, force: true});
 		if (stream.isCached() && stream.live) {
 			const startedAtTimestamp = Math.floor(new Date(stream.startedAt).getTime() / 1000)
 			msg.embeds[0].addFields({
