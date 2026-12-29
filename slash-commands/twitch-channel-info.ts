@@ -32,7 +32,7 @@ export default () => Module.discord.slashCommands.make(SLASH_COMMAND_TWITCH_CHAN
 		if (Module.twitch == null)
 			throw new Error(`Модуль ${TWITCH_MODULE_NAME} недоступен`);
 
-		const user = await Module.twitch.users.fetch(query, true);
+		const user = await Module.twitch.users.fetch({id: query, force: true});
 		if (!user.isCached())
 			throw new Error("Указанный Twitch-канал не существует или был забанен");
 		const createdAtTimestamp = Math.floor(new Date(user.createdAt).getTime() / 1000);
